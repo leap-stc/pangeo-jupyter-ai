@@ -7,6 +7,7 @@ To run it outside the image, pass the three config paths as arguments.
 import json
 import os
 import sys
+from types import SimpleNamespace
 
 import anyio
 from jupyter_ai_persona_manager.mcp_server_models import McpServerHttp, McpServerStdio
@@ -17,6 +18,7 @@ from leap_pangeo_mcp.core import knowledge
 
 JUPYTER_CONFIG = "/srv/conda/envs/notebook/etc/jupyter/jupyter_server_config.d/leap-pangeo-mcp.json"
 GEMINI_SETTINGS = "/etc/gemini-cli/settings.json"
+GEMINI_WRAPPER = "/usr/local/bin/leap-pangeo-mcp"
 CLAUDE_MD = "/etc/claude-code/CLAUDE.md"
 
 # The eight Phase 1 tools in leap-pangeo-mcp's SPEC.md.
@@ -66,8 +68,15 @@ def main(jupyter_config=JUPYTER_CONFIG, gemini_settings=GEMINI_SETTINGS, claude_
     assert len(names) == 8 and set(names) == PHASE_1_TOOLS, f"unexpected tools: {sorted(names)}"
 
     with open(gemini_settings) as f:
-        gemini = json.load(f)["mcpServers"]["leap-pangeo"]
-    assert gemini["command"] == leap.command, f"Gemini CLI runs {gemini['command']}, not {leap.command}"
+        settings = json.load(f)
+    gemini = settings["mcpServers"]["leap-pangeo"]["command"]
+    assert gemini == GEMINI_WRAPPER, f"Gemini CLI runs {gemini}, not {GEMINI_WRAPPER}"
+    # Gemini CLI skips a system MCP server unless its command and the folder it is in are owned by root.
+    for path in (gemini, os.path.dirname(gemini)):
+        assert os.stat(path).st_uid == 0, f"{path} is not owned by root, so Gemini CLI would skip leap-pangeo"
+    gemini_tools = anyio.run(list_tools, SimpleNamespace(command=gemini, args=[]))
+    assert set(gemini_tools) == PHASE_1_TOOLS, f"Gemini CLI's wrapper serves {sorted(gemini_tools)}"
+    assert settings["general"]["enableAutoUpdate"] is False, "Gemini CLI auto-update is not turned off"
 
     with open(claude_md) as f:
         text = f.read()
