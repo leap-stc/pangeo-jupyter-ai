@@ -1,7 +1,11 @@
 {
+  "general": {
+    "enableAutoUpdate": false,
+    "enableAutoUpdateNotification": false
+  },
   "mcpServers": {
     "leap-pangeo": {
-      "command": "/srv/conda/envs/notebook/bin/leap-pangeo-mcp"
+      "command": "/usr/local/bin/leap-pangeo-mcp"
     }
   }
 }

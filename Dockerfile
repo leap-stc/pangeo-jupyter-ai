@@ -85,6 +85,13 @@ COPY --chown=jovyan:jovyan leap-pangeo-mcp/jupyter_server_config.json \
 # text has one source.
 USER root
 COPY leap-pangeo-mcp/gemini-cli-settings.json /etc/gemini-cli/settings.json
+# Gemini CLI skips an MCP server in system settings unless its command and every
+# folder above it are owned by root. /srv/conda/envs/notebook/bin belongs to
+# jovyan, so Gemini runs this root-owned wrapper instead. It must be a script,
+# not a symlink: Gemini resolves symlinks and would check the conda path again.
+RUN printf '#!/bin/sh\nexec /srv/conda/envs/notebook/bin/leap-pangeo-mcp "$@"\n' \
+        > /usr/local/bin/leap-pangeo-mcp \
+ && chmod 755 /usr/local/bin/leap-pangeo-mcp
 COPY leap-pangeo-mcp/register_agents.py /srv/leap-pangeo-mcp/register_agents.py
 COPY leap-pangeo-mcp/leap-start /srv/leap-start
 RUN chmod 755 /srv/leap-start && chmod 644 /srv/leap-pangeo-mcp/register_agents.py
